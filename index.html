@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2-Player Football Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 50%, #90EE90 100%);
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+
+        .container {
+            text-align: center;
+        }
+
+        h1 {
+            color: #fff;
+            margin-bottom: 15px;
+            font-size: 2.5em;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.4);
+            letter-spacing: 2px;
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            width: 800px;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.3) 100%);
+            padding: 15px 30px;
+            border-radius: 15px;
+            color: white;
+            font-size: 1.3em;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .player-score {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .player-color {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+        }
+
+        .blue {
+            background-color: #3366ff;
+        }
+
+        .red {
+            background-color: #ff3333;
+        }
+
+        canvas {
+            border: 8px solid #fff;
+            display: block;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+            border-radius: 15px;
+            background: #2d9d2d;
+            cursor: grab;
+        }
+
+        .controls {
+            color: white;
+            margin-top: 15px;
+            font-size: 0.85em;
+            background: linear-gradient(135deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.3) 100%);
+            padding: 20px 30px;
+            border-radius: 15px;
+            width: 800px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .controls h3 {
+            margin-bottom: 12px;
+            font-size: 1.1em;
+            font-weight: bold;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+
+        .control-row {
+            display: flex;
+            justify-content: space-around;
+            gap: 20px;
+        }
+
+        .control-player {
+            flex: 1;
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .control-player strong {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 1em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚽ FOOTBALL GAME ⚽</h1>
+        
+        <div class="score-board">
+            <div class="player-score">
+                <div class="player-color blue"></div>
+                <span>Player 1 (Blue): <span id="score1">0</span></span>
+            </div>
+            <div class="player-score">
+                <div class="player-color red"></div>
+                <span>Player 2 (Red): <span id="score2">0</span></span>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+        <div class="controls">
+            <h3>🎮 CONTROLS 🎮</h3>
+            <div class="control-row">
+                <div class="control-player">
+                    <strong>Player 1 (Blue)</strong><br>
+                    <strong style="color: #66ff66;">D</strong> = Right | <strong style="color: #66ff66;">A</strong> = Left | <strong style="color: #66ff66;">W</strong> = Jump
+                </div>
+                <div class="control-player">
+                    <strong>Player 2 (Red)</strong><br>
+                    <strong style="color: #ffaa66;">→</strong> = Right | <strong style="color: #ffaa66;">←</strong> = Left | <strong style="color: #ffaa66;">↑</strong> = Jump
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameOver = false;
+        let winnerTeam = null;
+
+        const player1 = {
+            x: 100,
+            y: 250,
+            width: 20,
+            height: 40,
+            vx: 0,
+            vy: 0,
+            color: '#3366ff',
+            speed: 6,
+            jumpPower: 12,
+            onGround: true,
+            score: 0
+        };
+
+        const player2 = {
+            x: 680,
+            y: 250,
+            width: 20,
+            height: 40,
+            vx: 0,
+            vy: 0,
+            color: '#ff3333',
+            speed: 6,
+            jumpPower: 12,
+            onGround: true,
+            score: 0
+        };
+
+        const ball = {
+            x: 400,
+            y: 250,
+            radius: 8,
+            vx: 0,
+            vy: 0,
+            color: '#ffffff',
+            friction: 0.985,
+            bounciness: 0.8
+        };
+
+        // Key state tracking
+        let keyA = false;
+        let keyD = false;
+        let keyW = false;
+        let keyArrowLeft = false;
+        let keyArrowRight = false;
+        let keyArrowUp = false;
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'a' || e.key === 'A') keyA = true;
+            if (e.key === 'd' || e.key === 'D') keyD = true;
+            if (e.key === 'w' || e.key === 'W') keyW = true;
+            if (e.key === 'ArrowLeft') keyArrowLeft = true;
+            if (e.key === 'ArrowRight') keyArrowRight = true;
+            if (e.key === 'ArrowUp') keyArrowUp = true;
+        });
+
+        document.addEventListener('keyup', function(e) {
+            if (e.key === 'a' || e.key === 'A') keyA = false;
+            if (e.key === 'd' || e.key === 'D') keyD = false;
+            if (e.key === 'w' || e.key === 'W') keyW = false;
+            if (e.key === 'ArrowLeft') keyArrowLeft = false;
+            if (e.key === 'ArrowRight') keyArrowRight = false;
+            if (e.key === 'ArrowUp') keyArrowUp = false;
+        });
+
+        const gravity = 0.6;
+        const groundLevel = 290;
+
+        function updatePlayer(player, moveLeft, moveRight, jump) {
+            if (moveLeft) {
+                player.vx = -player.speed;
+            } else if (moveRight) {
+                player.vx = player.speed;
+            } else {
+                player.vx *= 0.85;
+            }
+
+            player.x += player.vx;
+
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            if (jump && player.onGround) {
+                player.vy = -player.jumpPower;
+                player.onGround = false;
+            }
+
+            player.vy += gravity;
+            player.y += player.vy;
+
+            if (player.y + player.height >= groundLevel) {
+                player.y = groundLevel - player.height;
+                player.vy = 0;
+                player.onGround = true;
+            }
+        }
+
+        function updateBall() {
+            ball.vy += 0.3;
+            ball.x += ball.vx;
+            ball.y += ball.vy;
+
+            ball.vx *= ball.friction;
+            ball.vy *= ball.friction;
+
+            if (ball.x - ball.radius < 0) {
+                ball.x = ball.radius;
+                ball.vx = -ball.vx * ball.bounciness;
+            }
+            if (ball.x + ball.radius > canvas.width) {
+                ball.x = canvas.width - ball.radius;
+                ball.vx = -ball.vx * ball.bounciness;
+            }
+
+            if (ball.y - ball.radius < 0) {
+                ball.y = ball.radius;
+                ball.vy = -ball.vy * ball.bounciness;
+            }
+
+            if (ball.y + ball.radius >= groundLevel) {
+                ball.y = groundLevel - ball.radius;
+                ball.vy = -ball.vy * ball.bounciness;
+            }
+
+            if (ball.x - ball.radius < 0 && ball.y > 150 && ball.y < 250) {
+                player2.score++;
+                document.getElementById('score2').textContent = player2.score;
+                resetBall();
+                checkWin();
+            }
+
+            if (ball.x + ball.radius > canvas.width && ball.y > 150 && ball.y < 250) {
+                player1.score++;
+                document.getElementById('score1').textContent = player1.score;
+                resetBall();
+                checkWin();
+            }
+        }
+
+        function resetBall() {
+            ball.x = 400;
+            ball.y = 250;
+            ball.vx = 0;
+            ball.vy = 0;
+        }
+
+        function checkWin() {
+            if (player1.score >= 3) {
+                gameOver = true;
+                winnerTeam = 1;
+                setTimeout(() => {
+                    alert('🎉 Player 1 (Blue) WINS! 🎉\n\nFinal Score: ' + player1.score + ' - ' + player2.score);
+                    location.reload();
+                }, 100);
+            } else if (player2.score >= 3) {
+                gameOver = true;
+                winnerTeam = 2;
+                setTimeout(() => {
+                    alert('🎉 Player 2 (Red) WINS! 🎉\n\nFinal Score: ' + player1.score + ' - ' + player2.score);
+                    location.reload();
+                }, 100);
+            }
+        }
+
+        function checkCollision(player, ball) {
+            if (ball.x > player.x - 15 && ball.x < player.x + player.width + 15 &&
+                ball.y > player.y - 15 && ball.y < player.y + player.height + 15) {
+                
+                const dx = ball.x - (player.x + player.width / 2);
+                const dy = ball.y - (player.y + player.height / 2);
+                const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+
+                ball.vx = (dx / distance) * 11;
+                ball.vy = (dy / distance) * 11 - 4;
+            }
+        }
+
+        function drawField() {
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#0d8c0d');
+            gradient.addColorStop(0.5, '#1aa81a');
+            gradient.addColorStop(1, '#0d8c0d');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+            for (let i = 0; i < canvas.width; i += 30) {
+                for (let j = 0; j < canvas.height; j += 30) {
+                    if ((i / 30 + j / 30) % 2 === 0) {
+                        ctx.fillRect(i, j, 30, 30);
+                    }
+                }
+            }
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 8]);
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, canvas.height / 2, 50, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, canvas.height / 2, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(0, 75, 90, 250);
+            ctx.strokeRect(canvas.width - 90, 75, 90, 250);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(0, 125, 40, 150);
+            ctx.strokeRect(canvas.width - 40, 125, 40, 150);
+
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(-8, 150);
+            ctx.lineTo(-8, 250);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-8, 150);
+            ctx.lineTo(0, 150);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-8, 250);
+            ctx.lineTo(0, 250);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(canvas.width + 8, 150);
+            ctx.lineTo(canvas.width + 8, 250);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(canvas.width + 8, 150);
+            ctx.lineTo(canvas.width, 150);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(canvas.width + 8, 250);
+            ctx.lineTo(canvas.width, 250);
+            ctx.stroke();
+        }
+
+        function draw() {
+            drawField();
+
+            ctx.fillStyle = player1.color;
+            ctx.fillRect(player1.x, player1.y, player1.width, player1.height);
+            ctx.beginPath();
+            ctx.arc(player1.x + player1.width / 2, player1.y - 10, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = player2.color;
+            ctx.fillRect(player2.x, player2.y, player2.width, player2.height);
+            ctx.beginPath();
+            ctx.arc(player2.x + player2.width / 2, player2.y - 10, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = ball.color;
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        function gameLoop() {
+            if (!gameOver) {
+                updatePlayer(player1, keyA, keyD, keyW);
+                updatePlayer(player2, keyArrowLeft, keyArrowRight, keyArrowUp);
+                updateBall();
+                checkCollision(player1, ball);
+                checkCollision(player2, ball);
+            }
+
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        gameLoop();
+    </script>
+</body>
+</html>
